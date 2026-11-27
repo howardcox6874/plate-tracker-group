@@ -96,6 +96,19 @@ label{display:block;text-align:left;font-size:12px;color:var(--mut);letter-spaci
 #map .ldot{fill:#f8fafc;stroke:#0b1020;stroke-width:1.1;pointer-events:none}
 #labels{display:none}
 #map.named #labels{display:block}
+
+li .grow{flex:1;min-width:0}
+.qbtn{flex:none;border:0;border-radius:10px;padding:8px 11px;font:inherit;font-size:12px;font-weight:700;letter-spacing:.02em;background:rgba(59,130,246,.18);color:#93c5fd;white-space:nowrap}
+.qbtn.got{background:rgba(34,211,166,.18);color:var(--acc)}
+#qov .dlg{max-width:380px;text-align:center}
+.qchoices{display:grid;gap:10px;margin:4px 0 12px}
+.qchoices button{border:0;border-radius:14px;padding:15px 16px;font:inherit;font-weight:700;font-size:16px;background:rgba(255,255,255,.08);color:var(--txt);width:100%;text-align:center;transition:background .15s,color .15s,box-shadow .15s}
+.qchoices button.right{background:rgba(34,211,166,.22);color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+.qchoices button.wrong{background:rgba(248,113,113,.2);color:#fca5a5;box-shadow:inset 0 0 0 2px #f87171}
+.qchoices button:disabled{cursor:default}
+#qmsg{min-height:0;margin:0;font-size:14px;font-weight:650;color:var(--mut)}#qmsg:not(:empty){min-height:22px;margin:0 0 14px}
+#qmsg.ok{color:var(--acc)}
+#qmsg.bad{color:#f87171}
 </style></head><body>
 <header><div style="min-width:0"><div class="eyebrow" id="gname">Group</div><h1>Plate Tracker</h1><div class="sub" id="meline"></div>
 <div class="pill" id="sync"><i></i><span id="synct">Connecting…</span></div></div>
@@ -128,10 +141,73 @@ label{display:block;text-align:left;font-size:12px;color:var(--mut);letter-spaci
 <div class="stack"><button class="gbtn" id="imail">Email invite</button><button class="gbtn sec" id="ishare">Share link (Messages, etc.)</button></div>
 <label style="margin-top:16px">Join link</label><div class="link" id="ilink"></div>
 <div class="btns"><button class="no" id="icopy">Copy link</button><button class="no" id="iclose">Done</button></div></div></div>
+<div class="ov" id="qov"><div class="dlg card wide"><div class="ic">🏛</div>
+<h3 id="qt"></h3><p id="qp">Pick the current state capital.</p>
+<div class="qchoices" id="qchoices"></div>
+<div id="qmsg"></div>
+<div class="btns"><button class="no" id="qclose">Close</button></div>
+</div></div>
+
 
 <script>
 const API='https://mantledb.sh/v2/';
 const AB={"Alabama":"AL","Alaska":"AK","Arizona":"AZ","Arkansas":"AR","California":"CA","Colorado":"CO","Connecticut":"CT","Delaware":"DE","District of Columbia":"DC","Florida":"FL","Georgia":"GA","Hawaii":"HI","Idaho":"ID","Illinois":"IL","Indiana":"IN","Iowa":"IA","Kansas":"KS","Kentucky":"KY","Louisiana":"LA","Maine":"ME","Maryland":"MD","Massachusetts":"MA","Michigan":"MI","Minnesota":"MN","Mississippi":"MS","Missouri":"MO","Montana":"MT","Nebraska":"NE","Nevada":"NV","New Hampshire":"NH","New Jersey":"NJ","New Mexico":"NM","New York":"NY","North Carolina":"NC","North Dakota":"ND","Ohio":"OH","Oklahoma":"OK","Oregon":"OR","Pennsylvania":"PA","Rhode Island":"RI","South Carolina":"SC","South Dakota":"SD","Tennessee":"TN","Texas":"TX","Utah":"UT","Vermont":"VT","Virginia":"VA","Washington":"WA","West Virginia":"WV","Wisconsin":"WI","Wyoming":"WY"};
+
+const CAPS={
+"Alabama":{cap:"Montgomery",cities:["Birmingham","Huntsville","Mobile","Tuscaloosa","Auburn","Dothan","Hoover","Decatur"]},
+"Alaska":{cap:"Juneau",cities:["Anchorage","Fairbanks","Wasilla","Sitka","Ketchikan","Kenai","Kodiak","Palmer","Homer"]},
+"Arizona":{cap:"Phoenix",cities:["Tucson","Mesa","Chandler","Scottsdale","Gilbert","Tempe","Flagstaff","Yuma","Glendale"]},
+"Arkansas":{cap:"Little Rock",cities:["Fort Smith","Fayetteville","Springdale","Jonesboro","Rogers","Conway","Pine Bluff","Bentonville","Hot Springs"]},
+"California":{cap:"Sacramento",cities:["Los Angeles","San Diego","San Jose","San Francisco","Fresno","Oakland","Bakersfield","Anaheim","Long Beach","Riverside"]},
+"Colorado":{cap:"Denver",cities:["Colorado Springs","Aurora","Fort Collins","Boulder","Pueblo","Greeley","Grand Junction","Lakewood","Arvada"]},
+"Connecticut":{cap:"Hartford",cities:["Bridgeport","New Haven","Stamford","Waterbury","Norwalk","Danbury","New Britain","Greenwich","Fairfield"]},
+"Delaware":{cap:"Dover",cities:["Wilmington","Newark","Middletown","Milford","Seaford","Georgetown","Rehoboth Beach","Smyrna","New Castle","Lewes"]},
+"Florida":{cap:"Tallahassee",cities:["Jacksonville","Miami","Tampa","Orlando","St. Petersburg","Fort Lauderdale","Cape Coral","Gainesville","Sarasota","Pensacola"]},
+"Georgia":{cap:"Atlanta",cities:["Savannah","Athens","Macon","Sandy Springs","Roswell","Valdosta","Marietta","Alpharetta","Warner Robins"]},
+"Hawaii":{cap:"Honolulu",cities:["Hilo","Kailua","Kaneohe","Pearl City","Waipahu","Kahului","Kihei","Kapolei","Lahaina"]},
+"Idaho":{cap:"Boise",cities:["Meridian","Nampa","Idaho Falls","Pocatello","Caldwell","Coeur d'Alene","Twin Falls","Lewiston","Post Falls"]},
+"Illinois":{cap:"Springfield",cities:["Chicago","Aurora","Naperville","Joliet","Rockford","Elgin","Peoria","Champaign","Evanston","Bloomington"]},
+"Indiana":{cap:"Indianapolis",cities:["Fort Wayne","Evansville","South Bend","Carmel","Fishers","Bloomington","Hammond","Gary","Lafayette","Muncie"]},
+"Iowa":{cap:"Des Moines",cities:["Cedar Rapids","Davenport","Sioux City","Iowa City","Waterloo","Ames","Council Bluffs","Ankeny","Dubuque"]},
+"Kansas":{cap:"Topeka",cities:["Wichita","Overland Park","Kansas City","Olathe","Lawrence","Shawnee","Manhattan","Lenexa","Salina","Hutchinson"]},
+"Kentucky":{cap:"Frankfort",cities:["Louisville","Lexington","Bowling Green","Owensboro","Covington","Hopkinsville","Elizabethtown","Paducah","Ashland"]},
+"Louisiana":{cap:"Baton Rouge",cities:["New Orleans","Shreveport","Lafayette","Lake Charles","Kenner","Bossier City","Monroe","Alexandria","Houma"]},
+"Maine":{cap:"Augusta",cities:["Portland","Lewiston","Bangor","South Portland","Auburn","Biddeford","Sanford","Brunswick","Scarborough","Saco"]},
+"Maryland":{cap:"Annapolis",cities:["Baltimore","Frederick","Rockville","Gaithersburg","Bowie","Hagerstown","College Park","Salisbury","Bethesda","Towson"]},
+"Massachusetts":{cap:"Boston",cities:["Worcester","Cambridge","Lowell","Brockton","Quincy","Lynn","New Bedford","Fall River","Newton","Somerville"]},
+"Michigan":{cap:"Lansing",cities:["Detroit","Grand Rapids","Warren","Sterling Heights","Ann Arbor","Dearborn","Livonia","Flint","Kalamazoo","Troy"]},
+"Minnesota":{cap:"St. Paul",cities:["Minneapolis","Rochester","Duluth","Bloomington","Brooklyn Park","Plymouth","Maple Grove","St. Cloud","Eagan","Burnsville"]},
+"Mississippi":{cap:"Jackson",cities:["Gulfport","Southaven","Hattiesburg","Biloxi","Meridian","Tupelo","Olive Branch","Greenville","Starkville","Oxford","Vicksburg"]},
+"Missouri":{cap:"Jefferson City",cities:["Kansas City","St. Louis","Independence","Lee's Summit","O'Fallon","St. Joseph","St. Charles","Joplin","Blue Springs"]},
+"Montana":{cap:"Helena",cities:["Billings","Missoula","Great Falls","Bozeman","Butte","Kalispell","Whitefish","Havre","Miles City"]},
+"Nebraska":{cap:"Lincoln",cities:["Omaha","Bellevue","Grand Island","Kearney","Fremont","Hastings","Norfolk","North Platte","Scottsbluff"]},
+"Nevada":{cap:"Carson City",cities:["Las Vegas","Henderson","Reno","North Las Vegas","Sparks","Elko","Boulder City","Mesquite","Fallon","Winnemucca"]},
+"New Hampshire":{cap:"Concord",cities:["Manchester","Nashua","Rochester","Keene","Portsmouth","Derry","Merrimack","Bedford","Durham","Hanover","Laconia"]},
+"New Jersey":{cap:"Trenton",cities:["Newark","Jersey City","Paterson","Elizabeth","Edison","Toms River","Clifton","Camden","Atlantic City","Hoboken","Princeton"]},
+"New Mexico":{cap:"Santa Fe",cities:["Albuquerque","Las Cruces","Rio Rancho","Roswell","Farmington","Hobbs","Clovis","Carlsbad","Alamogordo","Gallup"]},
+"New York":{cap:"Albany",cities:["New York City","Buffalo","Rochester","Yonkers","Syracuse","Ithaca","Utica","White Plains","Schenectady","Binghamton"]},
+"North Carolina":{cap:"Raleigh",cities:["Charlotte","Greensboro","Durham","Fayetteville","Cary","Wilmington","High Point","Asheville","Greenville","Chapel Hill"]},
+"North Dakota":{cap:"Bismarck",cities:["Fargo","Grand Forks","Minot","West Fargo","Williston","Dickinson","Mandan","Jamestown","Wahpeton","Devils Lake"]},
+"Ohio":{cap:"Columbus",cities:["Cleveland","Cincinnati","Toledo","Akron","Dayton","Parma","Canton","Youngstown","Lorain","Hamilton"]},
+"Oklahoma":{cap:"Oklahoma City",cities:["Tulsa","Norman","Broken Arrow","Edmond","Lawton","Moore","Midwest City","Enid","Stillwater","Muskogee"]},
+"Oregon":{cap:"Salem",cities:["Portland","Eugene","Gresham","Hillsboro","Beaverton","Bend","Medford","Corvallis","Grants Pass","Tigard"]},
+"Pennsylvania":{cap:"Harrisburg",cities:["Philadelphia","Pittsburgh","Allentown","Reading","Erie","Scranton","Bethlehem","Lancaster","York","Altoona"]},
+"Rhode Island":{cap:"Providence",cities:["Warwick","Cranston","Pawtucket","East Providence","Woonsocket","Newport","Westerly","Cumberland","Coventry","Bristol"]},
+"South Carolina":{cap:"Columbia",cities:["Greenville","Rock Hill","Mount Pleasant","Summerville","Sumter","Myrtle Beach","Spartanburg","Florence","Hilton Head Island","Aiken"]},
+"South Dakota":{cap:"Pierre",cities:["Sioux Falls","Rapid City","Aberdeen","Brookings","Watertown","Mitchell","Yankton","Huron","Spearfish"]},
+"Tennessee":{cap:"Nashville",cities:["Memphis","Knoxville","Chattanooga","Clarksville","Murfreesboro","Franklin","Johnson City","Bartlett","Hendersonville","Kingsport"]},
+"Texas":{cap:"Austin",cities:["Houston","San Antonio","Dallas","Fort Worth","El Paso","Arlington","Corpus Christi","Plano","Laredo","Lubbock","Amarillo"]},
+"Utah":{cap:"Salt Lake City",cities:["West Valley City","West Jordan","Provo","Orem","Sandy","Ogden","St. George","Layton","South Jordan","Lehi"]},
+"Vermont":{cap:"Montpelier",cities:["Burlington","South Burlington","Rutland","Essex","Colchester","Bennington","Brattleboro","Barre","Stowe","Middlebury"]},
+"Virginia":{cap:"Richmond",cities:["Virginia Beach","Norfolk","Chesapeake","Newport News","Alexandria","Hampton","Roanoke","Portsmouth","Lynchburg","Charlottesville","Arlington"]},
+"Washington":{cap:"Olympia",cities:["Seattle","Spokane","Tacoma","Vancouver","Bellevue","Kent","Everett","Renton","Yakima","Bellingham","Kirkland"]},
+"West Virginia":{cap:"Charleston",cities:["Huntington","Morgantown","Parkersburg","Wheeling","Fairmont","Martinsburg","Beckley","Clarksburg","Weirton"]},
+"Wisconsin":{cap:"Madison",cities:["Milwaukee","Green Bay","Kenosha","Racine","Appleton","Waukesha","Eau Claire","Oshkosh","Janesville","La Crosse"]},
+"Wyoming":{cap:"Cheyenne",cities:["Casper","Laramie","Gillette","Rock Springs","Sheridan","Green River","Evanston","Riverton","Cody","Lander"]}
+};
+const QKEY='plateGroup.quiz';
+const quizGot=()=>{try{return JSON.parse(localStorage.getItem(QKEY)||'{}')}catch(e){return {}}};
+const quizMark=s=>{const o=quizGot();o[s]=1;localStorage.setItem(QKEY,JSON.stringify(o))};
 const $=id=>document.getElementById(id),fmt=t=>new Date(t).toLocaleString([],{weekday:'short',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rid=n=>{const a='abcdefghijkmnpqrstuvwxyz23456789';let s='';const r=crypto.getRandomValues(new Uint8Array(n));r.forEach(x=>s+=a[x%a.length]);return s};
@@ -184,7 +260,7 @@ function render(){document.querySelectorAll('#map path').forEach(p=>p.classList.
  const e=Object.entries(S.states).sort((a,b)=>b[1]-a[1]),n=count(S.states);
  $('cnt').textContent=n;$('rfg').style.strokeDashoffset=194.8*(1-Math.min(n,50)/50);$('bar').style.width=Math.min(n,50)*2+'%';
  $('lc').textContent=e.length?e.length+' logged':'';
- $('log').innerHTML=e.length?e.map(([s,t])=>`<li class="card"><div class="dot">${AB[s]||''}</div><div><div class="n">${s}</div><div class="t">${fmt(t)}</div></div></li>`).join(''):'<div class="empty card">No plates yet. Start spotting!</div>';
+ const qgot=quizGot();$('log').innerHTML=e.length?e.map(([s,t])=>{const can=!!CAPS[s],ok=!!qgot[s];return `<li class="card"><div class="dot">${AB[s]||''}</div><div class="grow"><div class="n">${esc(s)}</div><div class="t">${fmt(t)}</div></div>${can?`<button type="button" class="qbtn${ok?' got':''}" data-quiz="${esc(s)}">${ok?'✓ ':''}Capital?</button>`:''}</li>`}).join(''):'<div class="empty card">No plates yet. Start spotting!</div>';
  renderHead();renderBoard()}
 
 // ---------- dialogs ----------
@@ -286,5 +362,35 @@ function applyNames(){
 }
 $('shownames').addEventListener('change',()=>{localStorage.setItem(NAMES_KEY,$('shownames').checked?'1':'0');applyNames()});
 buildLabels();applyNames();
+
+// ---------- capital quiz ----------
+function fy(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t}return a}
+function makeQuiz(state){const d=CAPS[state];if(!d)return null;const decoys=fy(d.cities).slice(0,3);return {state,cap:d.cap,decoys,choices:fy([d.cap].concat(decoys))}}
+function validateCaps(){const issues=[];const states=Object.keys(AB).filter(s=>s!=='District of Columbia');
+ const capSet=new Set();Object.values(CAPS).forEach(d=>{capSet.add(d.cap);if(d.cap.startsWith('St. '))capSet.add('Saint '+d.cap.slice(4));if(d.cap.startsWith('Saint '))capSet.add('St. '+d.cap.slice(6))});
+ if(Object.keys(CAPS).length!==50)issues.push('expected 50 states, got '+Object.keys(CAPS).length);
+ states.forEach(s=>{const d=CAPS[s];if(!d){issues.push('missing '+s);return}
+  if(!d.cap)issues.push(s+': no capital');
+  if((d.cities||[]).length<5)issues.push(s+': fewer than 5 decoys');
+  const set=new Set(d.cities);if(set.size!==d.cities.length)issues.push(s+': duplicate decoys');
+  if(set.has(d.cap))issues.push(s+': capital listed as a decoy');
+  d.cities.forEach(c=>{if(capSet.has(c))issues.push(s+': decoy is a state capital ('+c+')')})});
+ return issues}
+function closeQuiz(){$('qov').classList.remove('on')}
+function openQuiz(state){const q=makeQuiz(state);if(!q)return;window.__quiz.last=q;
+ $('qt').textContent='What is the capital of '+state+'?';$('qp').textContent='Pick the current state capital.';
+ $('qmsg').textContent='';$('qmsg').className='';
+ const box=$('qchoices');box.dataset.done='';box.dataset.cap=q.cap;box.dataset.state=state;
+ box.innerHTML=q.choices.map(c=>`<button type="button" data-city="${esc(c)}">${esc(c)}</button>`).join('');
+ $('qov').classList.add('on')}
+$('qclose').onclick=closeQuiz;$('qov').onclick=e=>{if(e.target.id==='qov')closeQuiz()};
+$('qchoices').addEventListener('click',e=>{const b=e.target.closest('button[data-city]');if(!b)return;
+ const box=$('qchoices');if(box.dataset.done)return;box.dataset.done='1';
+ const city=b.dataset.city,cap=box.dataset.cap,state=box.dataset.state;
+ [...box.querySelectorAll('button')].forEach(x=>{x.disabled=true;if(x.dataset.city===cap)x.classList.add('right');if(x.dataset.city===city&&city!==cap)x.classList.add('wrong')});
+ if(city===cap){$('qmsg').textContent='Yes — '+cap+' is the capital of '+state+'.';$('qmsg').className='ok';quizMark(state);if(S)render()}
+ else{$('qmsg').textContent='Not quite. The capital of '+state+' is '+cap+'.';$('qmsg').className='bad'}});
+$('log').addEventListener('click',e=>{const b=e.target.closest('button[data-quiz]');if(!b)return;e.preventDefault();e.stopPropagation();openQuiz(b.dataset.quiz)});
+window.__quiz={CAPS,makeQuiz,fy,open:openQuiz,close:closeQuiz,got:quizGot,validate:validateCaps,last:null};
 boot();
 </script></body></html>
