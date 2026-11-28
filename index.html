@@ -109,6 +109,9 @@ li .grow{flex:1;min-width:0}
 #qmsg{min-height:0;margin:0;font-size:14px;font-weight:650;color:var(--mut)}#qmsg:not(:empty){min-height:22px;margin:0 0 14px}
 #qmsg.ok{color:var(--acc)}
 #qmsg.bad{color:#f87171}
+
+#qfx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20;display:none}
+#qfx.on{display:block}
 </style></head><body>
 <header><div style="min-width:0"><div class="eyebrow" id="gname">Group</div><h1>Plate Tracker</h1><div class="sub" id="meline"></div>
 <div class="pill" id="sync"><i></i><span id="synct">Connecting…</span></div></div>
@@ -141,6 +144,7 @@ li .grow{flex:1;min-width:0}
 <div class="stack"><button class="gbtn" id="imail">Email invite</button><button class="gbtn sec" id="ishare">Share link (Messages, etc.)</button></div>
 <label style="margin-top:16px">Join link</label><div class="link" id="ilink"></div>
 <div class="btns"><button class="no" id="icopy">Copy link</button><button class="no" id="iclose">Done</button></div></div></div>
+<canvas id="qfx" aria-hidden="true"></canvas>
 <div class="ov" id="qov"><div class="dlg card wide"><div class="ic">🏛</div>
 <h3 id="qt"></h3><p id="qp">Pick the current state capital.</p>
 <div class="qchoices" id="qchoices"></div>
@@ -363,6 +367,48 @@ function applyNames(){
 $('shownames').addEventListener('change',()=>{localStorage.setItem(NAMES_KEY,$('shownames').checked?'1':'0');applyNames()});
 buildLabels();applyNames();
 
+
+// ---------- quiz sounds + confetti ----------
+let actx=null,confettiRAF=0,confettiTimer=0;
+function unlockAudio(){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+ try{if(!actx)actx=new AC();if(actx.state==='suspended'&&actx.resume)actx.resume()}catch(e){return null}return actx}
+function resetAudio(){try{if(actx&&actx.close)actx.close()}catch(e){}actx=null}
+function playCorrect(){if(window.__quiz)window.__quiz.lastSound='correct';
+ const ctx=unlockAudio();if(!ctx)return;const t0=ctx.currentTime+0.01,master=ctx.createGain();master.gain.value=0.22;master.connect(ctx.destination);
+ const beep=(freq,t,dur,type,gain,f2)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+0.018);g.gain.exponentialRampToValueAtTime(0.0008,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.02)};
+ const seq=[523.25,659.25,783.99,1046.5];seq.forEach((f,i)=>{const t=t0+i*0.11;beep(f,t,0.32,'triangle',0.55);beep(f*2,t,0.2,'sine',0.22)});
+ beep(1318.5,t0+0.48,0.28,'sine',0.2);beep(1567.98,t0+0.56,0.3,'sine',0.16)}
+function playWrong(){if(window.__quiz)window.__quiz.lastSound='wrong';
+ const ctx=unlockAudio();if(!ctx)return;const t0=ctx.currentTime+0.01,master=ctx.createGain();master.gain.value=0.18;master.connect(ctx.destination);
+ [[196,0,0.28],[155.56,0.34,0.3],[130.81,0.70,0.72]].forEach(([freq,off,dur],i)=>{
+  const t=t0+off,o=ctx.createOscillator(),f=ctx.createBiquadFilter(),g=ctx.createGain();
+  o.type=i<2?'sawtooth':'triangle';o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(freq*0.92,t+dur);
+  f.type='lowpass';f.Q.value=5;f.frequency.setValueAtTime(900,t);f.frequency.linearRampToValueAtTime(350,t+dur*0.45);f.frequency.linearRampToValueAtTime(700,t+dur);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.45,t+0.04);g.gain.linearRampToValueAtTime(i===2?0.3:0.22,t+dur*0.55);g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
+  if(i===2){const lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.type='sine';lfo.frequency.setValueAtTime(5.5,t);lfo.frequency.linearRampToValueAtTime(4.2,t+dur);lg.gain.value=7;lfo.connect(lg);lg.connect(o.frequency);lfo.start(t);lfo.stop(t+dur)}
+  o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.03)})}
+function reduceMotion(){return !!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)}
+function stopConfetti(){if(confettiRAF){cancelAnimationFrame(confettiRAF);confettiRAF=0}if(confettiTimer){clearTimeout(confettiTimer);confettiTimer=0}
+ const c=$('qfx');if(!c)return;const x=c.getContext('2d');if(x)x.clearRect(0,0,c.width,c.height);c.classList.remove('on');c.width=c.height=0}
+function burstConfetti(){stopConfetti();const c=$('qfx');if(!c)return;
+ if(reduceMotion()){if(window.__quiz)window.__quiz.lastFx='confetti-reduced';return}
+ if(window.__quiz)window.__quiz.lastFx='confetti';
+ const dpr=Math.min(2,window.devicePixelRatio||1),w=innerWidth,h=innerHeight;
+ c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);c.style.width=w+'px';c.style.height=h+'px';
+ const ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);c.classList.add('on');
+ const colors=['#22d3a6','#3b82f6','#f59e0b','#f87171','#a78bfa','#f472b6','#fde68a','#34d399','#60a5fa','#fb7185'];
+ const parts=[],ox=w/2,oy=h*0.34,mk=(x,y,vx,vy)=>({x,y,vx,vy,w:6+Math.random()*8,hh:4+Math.random()*6,rot:Math.random()*Math.PI*2,vr:(Math.random()-0.5)*0.5,color:colors[(Math.random()*colors.length)|0],shape:Math.random()<0.42?'circle':'rect',life:1,fade:0.0045+Math.random()*0.005});
+ for(let i=0;i<110;i++){const ang=Math.random()*Math.PI*2,sp=3+Math.random()*10;parts.push(mk(ox+(Math.random()-0.5)*70,oy+(Math.random()-0.5)*40,Math.cos(ang)*sp,Math.sin(ang)*sp-2.2))}
+ for(let i=0;i<50;i++)parts.push(mk(Math.random()*w,-12-Math.random()*50,(Math.random()-0.5)*3,2.5+Math.random()*5));
+ const g=0.26,t0=performance.now(),dur=2600;
+ const frame=now=>{const t=now-t0;ctx.clearRect(0,0,w,h);
+  for(const p of parts){p.vy+=g;p.vx*=0.994;p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;p.life-=p.fade;const a=Math.max(0,Math.min(1,p.life,1-t/dur));if(a<=0)continue;
+   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.globalAlpha=a;ctx.fillStyle=p.color;
+   if(p.shape==='circle'){ctx.beginPath();ctx.arc(0,0,p.w*0.45,0,Math.PI*2);ctx.fill()}else ctx.fillRect(-p.w/2,-p.hh/2,p.w,p.hh);
+   ctx.restore()}
+  if(t<dur)confettiRAF=requestAnimationFrame(frame);else stopConfetti()};
+ confettiRAF=requestAnimationFrame(frame);confettiTimer=setTimeout(stopConfetti,dur+80)}
 // ---------- capital quiz ----------
 function fy(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t}return a}
 function makeQuiz(state){const d=CAPS[state];if(!d)return null;const decoys=fy(d.cities).slice(0,3);return {state,cap:d.cap,decoys,choices:fy([d.cap].concat(decoys))}}
@@ -376,7 +422,7 @@ function validateCaps(){const issues=[];const states=Object.keys(AB).filter(s=>s
   if(set.has(d.cap))issues.push(s+': capital listed as a decoy');
   d.cities.forEach(c=>{if(capSet.has(c))issues.push(s+': decoy is a state capital ('+c+')')})});
  return issues}
-function closeQuiz(){$('qov').classList.remove('on')}
+function closeQuiz(){$('qov').classList.remove('on');stopConfetti()}
 function openQuiz(state){const q=makeQuiz(state);if(!q)return;window.__quiz.last=q;
  $('qt').textContent='What is the capital of '+state+'?';$('qp').textContent='Pick the current state capital.';
  $('qmsg').textContent='';$('qmsg').className='';
@@ -388,9 +434,9 @@ $('qchoices').addEventListener('click',e=>{const b=e.target.closest('button[data
  const box=$('qchoices');if(box.dataset.done)return;box.dataset.done='1';
  const city=b.dataset.city,cap=box.dataset.cap,state=box.dataset.state;
  [...box.querySelectorAll('button')].forEach(x=>{x.disabled=true;if(x.dataset.city===cap)x.classList.add('right');if(x.dataset.city===city&&city!==cap)x.classList.add('wrong')});
- if(city===cap){$('qmsg').textContent='Yes — '+cap+' is the capital of '+state+'.';$('qmsg').className='ok';quizMark(state);if(S)render()}
- else{$('qmsg').textContent='Not quite. The capital of '+state+' is '+cap+'.';$('qmsg').className='bad'}});
+ if(city===cap){playCorrect();burstConfetti();$('qmsg').textContent='Yes — '+cap+' is the capital of '+state+'.';$('qmsg').className='ok';quizMark(state);if(S)render()}
+ else{playWrong();$('qmsg').textContent='Not quite. The capital of '+state+' is '+cap+'.';$('qmsg').className='bad'}});
 $('log').addEventListener('click',e=>{const b=e.target.closest('button[data-quiz]');if(!b)return;e.preventDefault();e.stopPropagation();openQuiz(b.dataset.quiz)});
-window.__quiz={CAPS,makeQuiz,fy,open:openQuiz,close:closeQuiz,got:quizGot,validate:validateCaps,last:null};
+window.__quiz={CAPS,makeQuiz,fy,open:openQuiz,close:closeQuiz,got:quizGot,validate:validateCaps,last:null,playCorrect,playWrong,burstConfetti,stopConfetti,resetAudio,lastSound:null,lastFx:null};
 boot();
 </script></body></html>
