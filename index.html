@@ -112,6 +112,16 @@ li .grow{flex:1;min-width:0}
 
 #qfx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20;display:none}
 #qfx.on{display:block}
+
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:14px;margin:0 0 14px}
+.seg button{border:0;border-radius:11px;padding:10px 8px;font:inherit;font-size:13px;font-weight:700;line-height:1.25;background:transparent;color:var(--mut)}
+.seg button.on{background:linear-gradient(135deg,var(--acc2),var(--acc));color:#04121a;box-shadow:0 4px 14px rgba(34,211,166,.25)}
+.refnote{display:none;color:var(--acc);font-size:14px;font-weight:650;margin:-6px 0 18px;line-height:1.4}
+.refnote.on{display:block}
+#cback{display:none;margin-top:10px}#cback.on{display:block}
+#cwarn{display:none;margin-top:12px;font-size:12.5px}
+#cwarn.on{display:block}
+.ov{overflow:auto;-webkit-overflow-scrolling:touch}
 </style></head><body>
 <header><div style="min-width:0"><div class="eyebrow" id="gname">Group</div><h1>Plate Tracker</h1><div class="sub" id="meline"></div>
 <div class="pill" id="sync"><i></i><span id="synct">Connecting…</span></div></div>
@@ -127,9 +137,12 @@ li .grow{flex:1;min-width:0}
 
 <div id="setup"><div class="box card">
 <div id="screate"><div class="eyebrow">Road Trip · Group Edition</div><h1>Plate Tracker</h1><div class="sub">Start a group, invite friends &amp; family, and race to spot all 50 states.</div>
+<p class="refnote" id="crefline"></p>
 <label for="cgname">Group name</label><input id="cgname" maxlength="40" placeholder="e.g. Cox Family Road Trip" autocomplete="off">
 <label for="cname">Your name</label><input id="cname" maxlength="24" placeholder="e.g. Howard" autocomplete="given-name">
-<div class="err" id="cerr"></div><button class="gbtn" id="cgo">Create group</button></div>
+<div class="err" id="cerr"></div><button class="gbtn" id="cgo">Create group</button>
+<button type="button" class="gbtn sec" id="cback">Back to my group</button>
+<p class="sub" id="cwarn">This phone already has a group. Creating a new one switches you over — your old group stays saved if you rejoin later.</p></div>
 <div id="sjoin"><div class="eyebrow">You're invited</div><h1 id="jgname">…</h1><div class="sub">Join the license plate race. <span id="jcount"></span></div>
 <label for="jname">Your name</label><input id="jname" maxlength="24" placeholder="Your first name" autocomplete="given-name">
 <div class="err" id="jerr"></div><button class="gbtn" id="jgo">Join group</button></div>
@@ -138,11 +151,16 @@ li .grow{flex:1;min-width:0}
 <div class="ov" id="ov"><div class="dlg card"><div class="ic" id="dic">↺</div><h3 id="dt"></h3><p id="dp"></p>
 <div class="btns"><button class="no" id="dno">No</button><button class="yes" id="dyes">Yes</button></div></div></div>
 
-<div class="ov" id="iov"><div class="dlg card wide"><div class="ic">✉</div><h3>Invite to your group</h3><p>They'll get a link to join and pick their name.</p>
+<div class="ov" id="iov"><div class="dlg card wide"><div class="ic">✉</div><h3 id="ititle">Invite to your group</h3>
+<div class="seg" role="tablist" aria-label="Invite type">
+<button type="button" class="on" id="imjoin" role="tab" aria-selected="true">Join my group</button>
+<button type="button" id="imown" role="tab" aria-selected="false">Start their own group</button>
+</div>
+<p id="idesc">They'll get a link to join and pick their name.</p>
 <label for="iemails">Email addresses</label><textarea id="iemails" rows="3" placeholder="mom@example.com, sam@example.com" autocapitalize="off" autocorrect="off"></textarea>
 <div class="err" id="ierr"></div>
 <div class="stack"><button class="gbtn" id="imail">Email invite</button><button class="gbtn sec" id="ishare">Share link (Messages, etc.)</button></div>
-<label style="margin-top:16px">Join link</label><div class="link" id="ilink"></div>
+<label style="margin-top:16px" id="ilbl">Join link</label><div class="link" id="ilink"></div>
 <div class="btns"><button class="no" id="icopy">Copy link</button><button class="no" id="iclose">Done</button></div></div></div>
 <canvas id="qfx" aria-hidden="true"></canvas>
 <div class="ov" id="qov"><div class="dlg card wide"><div class="ic">🏛</div>
@@ -282,19 +300,40 @@ $('reset').onclick=()=>ask('Reset your sightings?','This erases every state from
 $('leave').onclick=()=>ask('Leave this group on this phone?','Your score stays on the leaderboard. You can rejoin with the invite link.','⎋',()=>{localStorage.removeItem(CUR);location.href=location.pathname});
 
 // ---------- invite ----------
-function invText(){return {subject:`Join my license plate game: ${S.groupName}`,body:`${S.me.name} invited you to "${S.groupName}" — a license plate spotting game. Tap a state when you see its plate and let's see who finds the most!\n\nJoin here: ${joinLink(S.g)}\n\nTip: on iPhone, open it in Safari, then Share → Add to Home Screen.`}}
-function openInvite(){$('ilink').textContent=joinLink(S.g);$('ierr').textContent='';$('iov').classList.add('on')}
+function cleanRef(raw){let s=raw==null?'':String(raw);try{s=decodeURIComponent(s)}catch(e){}const junk=/[<>]|javascript:/i.test(s);s=s.replace(/[\u0000-\u001f\u007f]/g,'').replace(/[^\p{L}\p{N} .'-]/gu,'').replace(/\s+/g,' ').trim().slice(0,24);return junk?'':s}
+function ownGroupLink(){const n=cleanRef(S&&S.me&&S.me.name)||'A friend';return location.origin+location.pathname+'?ref='+encodeURIComponent(n)}
+function currentInviteLink(){return invMode==='own'?ownGroupLink():joinLink(S.g)}
+let invMode='join';
+function invText(){const tip='Tip: on iPhone, open it in Safari, then Share → Add to Home Screen.';
+ if(invMode==='own'){const name=cleanRef(S.me.name)||'A friend',url=ownGroupLink();
+  return {subject:'Start your own license plate game',body:`${name} is playing a license plate spotting game and thinks you'd like to start a group of your own.\n\nCreate your group here: ${url}\n\n${tip}`}}
+ return {subject:`Join my license plate game: ${S.groupName}`,body:`${S.me.name} invited you to "${S.groupName}" — a license plate spotting game. Tap a state when you see its plate and let's see who finds the most!\n\nJoin here: ${joinLink(S.g)}\n\n${tip}`}}
+function setInvMode(mode){invMode=mode==='own'?'own':'join';const join=invMode==='join';
+ $('imjoin').classList.toggle('on',join);$('imown').classList.toggle('on',!join);
+ $('imjoin').setAttribute('aria-selected',join?'true':'false');$('imown').setAttribute('aria-selected',join?'false':'true');
+ $('ititle').textContent=join?'Invite to your group':'Invite them to start a group';
+ $('idesc').textContent=join?"They'll get a link to join and pick their name.":"They'll get a link to create their own group — not to join yours.";
+ $('ilbl').textContent=join?'Join link':'Create-group link';
+ $('ilink').textContent=currentInviteLink();$('icopy').textContent='Copy link'}
+function openInvite(){setInvMode('join');$('ierr').textContent='';$('iov').classList.add('on')}
 $('invite').onclick=openInvite;$('invite2').onclick=openInvite;
+$('imjoin').onclick=()=>setInvMode('join');$('imown').onclick=()=>setInvMode('own');
 $('iclose').onclick=()=>$('iov').classList.remove('on');$('iov').onclick=e=>{if(e.target.id==='iov')$('iov').classList.remove('on')};
 $('imail').onclick=()=>{const em=$('iemails').value.split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean),bad=em.filter(x=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
  if(!em.length){$('ierr').textContent='Enter at least one email address.';return}if(bad.length){$('ierr').textContent='Check: '+bad.join(', ');return}
  const t=invText();window.__lastMailto='mailto:'+em.join(',')+'?subject='+encodeURIComponent(t.subject)+'&body='+encodeURIComponent(t.body);location.href=window.__lastMailto};
-$('ishare').onclick=async()=>{const t=invText();if(navigator.share){try{await navigator.share({title:t.subject,text:t.body.split('\n\nJoin here')[0],url:joinLink(S.g)})}catch(e){}}else $('icopy').click()};
-$('icopy').onclick=async()=>{try{await navigator.clipboard.writeText(joinLink(S.g));$('ierr').textContent='';$('icopy').textContent='Copied ✓';setTimeout(()=>$('icopy').textContent='Copy link',1500)}catch(e){$('ierr').textContent='Copy failed — press and hold the link above.'}};
+$('ishare').onclick=async()=>{const t=invText(),url=currentInviteLink(),payload={title:t.subject,text:t.body.split('\n\n')[0],url};window.__lastShare=payload;
+ if(navigator.share){try{await navigator.share(payload)}catch(e){}}else $('icopy').click()};
+$('icopy').onclick=async()=>{try{await navigator.clipboard.writeText(currentInviteLink());$('ierr').textContent='';$('icopy').textContent='Copied ✓';setTimeout(()=>$('icopy').textContent='Copy link',1500)}catch(e){$('ierr').textContent='Copy failed — press and hold the link above.'}};
 
 // ---------- setup (create / join) ----------
-function showSetup(mode,gname){$('setup').classList.add('on');$('screate').style.display=mode==='create'?'':'none';$('sjoin').style.display=mode==='join'?'':'none';
- if(mode==='join')$('jgname').textContent=gname||'a group'}
+function showSetup(mode,gname,refName){$('setup').classList.add('on');$('screate').style.display=mode==='create'?'':'none';$('sjoin').style.display=mode==='join'?'':'none';
+ if(mode==='join')$('jgname').textContent=gname||'a group';
+ const line=$('crefline'),back=$('cback'),warn=$('cwarn');
+ if(mode==='create'&&refName){line.textContent=refName+' invited you to start your own group';line.classList.add('on')}
+ else if(mode==='create'&&refName===false){line.textContent="You're invited to start your own group.";line.classList.add('on')}
+ else{line.textContent='';line.classList.remove('on')}
+ back.classList.remove('on');warn.classList.remove('on');back.onclick=null}
 function start(g,groupName,me,states){S={g,groupName,me,states:states||{},board:null,dirty:true,synced:0};save();
  history.replaceState(null,'',location.pathname+'?g='+g);$('setup').classList.remove('on');render();sync()}
 $('cgo').onclick=async()=>{const gn=$('cgname').value.trim().slice(0,40),nm=$('cname').value.trim().slice(0,24);
@@ -306,11 +345,17 @@ $('cgo').onclick=async()=>{const gn=$('cgname').value.trim().slice(0,40),nm=$('c
 let joinG=null;
 $('jgo').onclick=()=>{const nm=$('jname').value.trim().slice(0,24);if(!nm){$('jerr').textContent='Enter your name.';return}
  start(joinG,$('jgname').textContent,{id:rid(8),name:nm})};
-async function boot(){const q=new URLSearchParams(location.search).get('g'),g=q&&/^[a-z0-9]{6,16}$/.test(q)?q:null;
+function resumeSaved(ex){S=ex;save();history.replaceState(null,'',location.pathname+'?g='+S.g);$('setup').classList.remove('on');render();sync()}
+async function boot(){const params=new URLSearchParams(location.search),q=params.get('g'),g=q&&/^[a-z0-9]{6,16}$/.test(q)?q:null,ref=cleanRef(params.get('ref'));
  if(g){const ex=load(g);if(ex){S=ex;save();render();sync();return}
   joinG=g;showSetup('join','…');try{const b=await api('GET',null,API+'lpt-'+g+'/board');$('jgname').textContent=b&&b.name?String(b.name).slice(0,40):'this group';
    const n=b&&b.members?Object.keys(b.members).length:0;$('jcount').textContent=n?`${n} player${n>1?'s':''} already playing`:''}catch(e){$('jgname').textContent='this group'}return}
- const c=localStorage.getItem(CUR),ex=c&&load(c);if(ex){S=ex;history.replaceState(null,'',location.pathname+'?g='+S.g);render();sync();return}
+ const rawRef=params.get('ref');
+ if(rawRef!==null&&rawRef!==''){showSetup('create',null,ref||false);
+  const c=localStorage.getItem(CUR),ex=c&&load(c);
+  if(ex){$('cback').classList.add('on');$('cwarn').classList.add('on');$('cback').onclick=()=>resumeSaved(ex)}
+  return}
+ const c=localStorage.getItem(CUR),ex=c&&load(c);if(ex){resumeSaved(ex);return}
  showSetup('create')}
 window.addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 setInterval(()=>{if(!document.hidden)sync()},30000);
